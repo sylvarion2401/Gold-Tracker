@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Personal Gold Farming Tracker</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #0f0f0f;
+    color: white;
+    text-align: center;
+    padding: 30px;
+}
+.box {
+    background: #1c1c1c;
+    padding: 25px;
+    border-radius: 15px;
+    max-width: 500px;
+    margin: auto;
+}
+input {
+    width: 80%;
+    padding: 8px;
+    margin-top: 15px;
+    border-radius: 6px;
+    border: none;
+    text-align: center;
+}
+.char-result {
+    font-size: 14px;
+    color: #ccc;
+    margin-top: 5px;
+}
+button {
+    padding: 10px 20px;
+    margin-top: 15px;
+    border-radius: 8px;
+    border: none;
+    font-weight: bold;
+    background: gold;
+    cursor: pointer;
+}
+.progress-container {
+    background: #333;
+    border-radius: 10px;
+    margin-top: 8px;
+    height: 20px;
+    overflow: hidden;
+}
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    text-align: center;
+    font-size: 12px;
+    line-height: 20px;
+    font-weight: bold;
+}
+.dungeon-bar { background: #4caf50; }
+.transen-bar { background: #2196f3; }
+</style>
+</head>
+
+<body>
+
+<div class="box">
+<h2>🔥 Personal Tracker</h2>
+
+<input type="text" id="mitraName" placeholder="Nama Mitra">
+
+<div id="charInputs"></div>
+
+<input type="number" id="goldToday" placeholder="Gold Hari Ini">
+
+<br>
+<button onclick="resetData()">Reset Mingguan</button>
+<button onclick="sendFullReport()">🚀 Kirim Laporan + Screenshot</button>
+
+<div class="section">
+<h3>Total Akumulasi</h3>
+<div id="totalResult"></div>
+
+<h3>📸 Screenshot Preview</h3>
+<div id="previewContainer" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;"></div>
+
+<p>🏰 Dungeon Progress</p>
+<div class="progress-container">
+<div id="dungeonBar" class="progress-bar dungeon-bar"></div>
+</div>
+
+<p>⚔️ Transen Progress</p>
+<div class="progress-container">
+<div id="transenBar" class="progress-bar transen-bar"></div>
+</div>
+
+</div>
+
+<script>
+
+// ================= CONFIG =================
+const USER_ID = "216403803761672193";
+const WEBHOOK_URL = "https://discord.com/api/webhooks/1474107220835831955/Tw4ccGWgF1le_akQvlWT26Y9owbr386En6Ov99jjSTqQMIrUI0R3HpD8KITg-ckP1QyN"
+const SHEET_WEBHOOK = "https://script.google.com/macros/s/AKfycbwYG1EspRfEoDZoVBFmcyLxAMY4201barbYng92_xlkvXOaqnqxBep-qwjYbH3PLKjHKQ/exec";
+// ==========================================
+
+let screenshotQueue = [];
+
+window.onload = function(){
+    generateInputs();
+    loadData();
+};
+
+// ============ GENERATE INPUT ============
+function generateInputs(){
+    let html="";
+    for(let i=1;i<=6;i++){
+        html+=`
+        <input type="number" id="c${i}" placeholder="Char ${i} Energy">
+        <div class="char-result" id="r${i}">
+            Dungeon : 0 | Transen : 0
+        </div>`;
+    }
+    document.getElementById("charInputs").innerHTML=html;
+
+    document.querySelectorAll("input").forEach(input=>{
+        input.addEventListener("input",function(){
+            saveData();
+            hitung();
+        });
+    });
+}
+
+// ============ SAVE LOAD ============
+function saveData(){
+    let data={
+        mitraName: mitraName.value,
+        goldToday: goldToday.value
+    };
+    for(let i=1;i<=6;i++){
+        data["c"+i]=document.getElementById("c"+i).value;
+    }
+    localStorage.setItem("goldTracker",JSON.stringify(data));
+}
+
+function loadData(){
+    let data=JSON.parse(localStorage.getItem("goldTracker")||"{}");
+    if(!data)return;
+
+    mitraName.value=data.mitraName||"";
+    goldToday.value=data.goldToday||"";
+    for(let i=1;i<=6;i++){
+        if(document.getElementById("c"+i)){
+            document.getElementById("c"+i).value=data["c"+i]||"";
+        }
+    }
+    hitung();
+}
+
+function resetData(){
+    localStorage.removeItem("goldTracker");
+    location.reload();
+}
+
+// ============ HITUNG ============
+function hitung(){
+    let totalEnergy=0;
+
+    for(let i=1;i<=6;i++){
+        let energy=parseInt(document.getElementById("c"+i).value)||0;
+        totalEnergy+=energy;
+
+        let totalRun=Math.floor(energy/80);
+        let dungeon=Math.floor(totalRun*2/3);
+        let transen=totalRun-dungeon;
+
+        document.getElementById("r"+i).innerHTML=
+        `Dungeon : ${dungeon} | Transen : ${transen}`;
+    }
+
+    let totalRun=Math.floor(totalEnergy/80);
+    let dungeon=Math.floor(totalRun*2/3);
+    let transen=totalRun-dungeon;
+
+    dungeon=Math.min(dungeon,105);
+    transen=Math.min(transen,70);
+
+    totalResult.innerHTML=`
+    🔋 Total Energy : <b>${totalEnergy}</b><br>
+    🏰 Dungeon : <b>${dungeon}</b> / 105<br>
+    ⚔️ Transen : <b>${transen}</b> / 70<br>
+    💰 Gold Hari Ini : <b>${goldToday.value||0}</b>
+    `;
+
+    dungeonBar.style.width=(dungeon/105)*100+"%";
+    dungeonBar.innerHTML=Math.round((dungeon/105)*100)+"%";
+
+    transenBar.style.width=(transen/70)*100+"%";
+    transenBar.innerHTML=Math.round((transen/70)*100)+"%";
+}
+
+// ============ REPORT ============
+function generateReport(){
+    let totalEnergy=0;
+    for(let i=1;i<=6;i++){
+        totalEnergy+=parseInt(document.getElementById("c"+i).value)||0;
+    }
+
+    let totalRun=Math.floor(totalEnergy/80);
+    let dungeon=Math.floor(totalRun*2/3);
+    let transen=totalRun-dungeon;
+
+    dungeon=Math.min(dungeon,105);
+    transen=Math.min(transen,70);
+
+    return `<@${USER_ID}>
+📊 LAPORAN - ${mitraName.value}
+
+🔋 Total Energy : ${totalEnergy}
+🏰 Dungeon : ${dungeon}/105
+⚔️ Transen : ${transen}/70
+💰 Gold : ${goldToday.value||0}`;
+}
+
+// ============ SCREENSHOT PASTE ============
+document.addEventListener("paste",function(e){
+    for(let item of e.clipboardData.items){
+        if(item.type.indexOf("image")!==-1){
+            let blob=item.getAsFile();
+            screenshotQueue.push(blob);
+
+            let reader=new FileReader();
+            reader.onload=function(event){
+                let img=document.createElement("img");
+                img.src=event.target.result;
+                img.style.width="120px";
+                img.style.borderRadius="8px";
+                previewContainer.appendChild(img);
+            };
+            reader.readAsDataURL(blob);
+        }
+    }
+});
+
+// ============ SEND ============
+async function sendFullReport() {
+
+    if(!mitraName.value){
+        alert("Isi Nama Mitra dulu!");
+        return;
+    }
+
+    if (!generateReport().trim()) {
+    alert("Report kosong!");
+    return;
+}
+
+
+    let normalizedName = mitraName.value.trim().toLowerCase();
+    let savedThreadId = localStorage.getItem("thread_" + normalizedName);
+
+
+    let formData = new FormData();
+    formData.append("content", generateReport());
+
+    screenshotQueue.forEach((file,index)=>{
+        formData.append(`files[${index}]`, file, `ss_${index+1}.png`);
+    });
+
+    try {
+
+        
+        // ================= AUTO CREATE THREAD =================
+if (!savedThreadId) {
+
+    let createData = new FormData();
+    createData.append("content", generateReport());
+    createData.append("thread_name", normalizedName);
+
+
+    screenshotQueue.forEach((file, index) => {
+        createData.append(`files[${index}]`, file, `ss_${index+1}.png`);
+    });
+
+    let res = await fetch(WEBHOOK_URL + "?wait=true", {
+        method: "POST",
+        body: createData
+    });
+
+    let data = await res.json();
+
+    if (data.channel_id) {
+        localStorage.setItem("thread_" + normalizedName, data.channel_id);
+    }
+
+} else {
+
+    let sendData = new FormData();
+    sendData.append("content", generateReport());
+
+    screenshotQueue.forEach((file, index) => {
+        sendData.append(`files[${index}]`, file, `ss_${index+1}.png`);
+    });
+
+    await fetch(WEBHOOK_URL + "?thread_id=" + savedThreadId, {
+        method: "POST",
+        body: sendData
+    });
+
+}
+
+
+        // ================= GOOGLE SHEET =================
+
+        let formDataSheet = new FormData();
+        formDataSheet.append("nama", mitraName.value);
+        formDataSheet.append("totalGold", goldToday.value || 0);
+
+        let sheetResponse = await fetch(SHEET_WEBHOOK,{
+            method:"POST",
+            body: formDataSheet
+        });
+
+        let result = await sheetResponse.text();
+        console.log("Sheet Result:", result);
+
+        alert("Laporan terkirim ke Discord & Sheet!");
+
+    } catch(err){
+        console.error(err);
+        alert("Gagal kirim! Cek console.");
+    }
+
+}
+// ===== SERVICE WORKER REGISTER =====
+if ('serviceWorker' in navigator) {
+
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+
+    console.log("SW registered");
+
+    reg.onupdatefound = () => {
+      const newWorker = reg.installing;
+
+      newWorker.onstatechange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdatePopup();
+        }
+      };
+    };
+
+  });
+
+}
+
+// ===== UPDATE POPUP =====
+function showUpdatePopup() {
+
+  let popup = document.createElement("div");
+  popup.style.position = "fixed";
+  popup.style.bottom = "20px";
+  popup.style.left = "50%";
+  popup.style.transform = "translateX(-50%)";
+  popup.style.background = "#222";
+  popup.style.color = "white";
+  popup.style.padding = "15px 20px";
+  popup.style.borderRadius = "10px";
+  popup.style.boxShadow = "0 0 10px rgba(0,0,0,0.5)";
+  popup.style.zIndex = "9999";
+
+  popup.innerHTML = `
+    🚀 Versi baru tersedia!
+    <br><br>
+    <button onclick="forceUpdate()" style="padding:8px 15px;background:gold;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">
+      Update Sekarang
+    </button>
+  `;
+
+  document.body.appendChild(popup);
+}
+
+function forceUpdate(){
+  window.location.reload(true);
+}
+
+
+</script>
+
+</body>
+</html>
